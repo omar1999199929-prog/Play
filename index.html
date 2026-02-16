@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>العبها - النسخة العملاقة الشاملة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f172a; --panel: #1e293b; --team1: #64748b; 
+            --team2: #94a3b8; --accent: #c29d5f; --text: #f1f5f9; --danger: #ef4444;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Tajawal', sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; overflow: hidden; height: 100vh; display: flex; justify-content: center; align-items: center; }
+        .screen { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .hidden { display: none !important; }
+
+        button {
+            background: var(--panel); color: white; border: 1px solid rgba(255,255,255,0.1);
+            padding: 10px; border-radius: 12px; font-weight: 700; cursor: pointer; transition: 0.2s;
+        }
+
+        /* العداد التصاعدي الأنيق */
+        .timer-box {
+            font-size: 2rem; font-weight: 900; color: var(--accent); margin-bottom: 10px;
+            background: rgba(0,0,0,0.3); padding: 5px 20px; border-radius: 20px; border: 1px solid var(--accent);
+        }
+
+        .turn-indicator {
+            position: fixed; top: 110px; width: 90%; max-width: 400px; text-align: center;
+            background: var(--accent); color: var(--bg); padding: 10px; border-radius: 50px;
+            font-weight: 900; font-size: 1rem; z-index: 90; box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+        }
+
+        .scoreboard {
+            position: fixed; top: 0; width: 100%; display: flex; justify-content: space-around;
+            padding: 15px; background: rgba(15, 23, 42, 0.98); border-bottom: 2px solid var(--accent); z-index: 100;
+        }
+        .score-box { text-align: center; flex: 1; }
+        .score-val { color: var(--accent); font-size: 1.8rem; font-weight: 900; }
+        .helpers { display: flex; gap: 5px; justify-content: center; margin-top: 5px; }
+        .helper-btn { font-size: 0.65rem; padding: 5px 10px; border-color: var(--accent); color: var(--accent); background: transparent; }
+        .helper-btn.used { opacity: 0.1; pointer-events: none; }
+
+        #questions-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; width: 100%; 
+            padding: 180px 10px 20px; overflow-y: auto;
+        }
+        .column { background: rgba(255,255,255,0.02); padding: 10px; border-radius: 15px; text-align: center; border: 1px solid rgba(255,255,255,0.05); }
+        .column h3 { font-size: 0.9rem; color: var(--accent); margin-bottom: 12px; padding-bottom: 5px; border-bottom: 1px solid rgba(194,157,95,0.2); }
+        
+        .q-row { display: flex; gap: 5px; margin-bottom: 5px; }
+        .q-btn { flex: 1; height: 50px; font-size: 1.2rem; font-weight: 800; border-radius: 8px; transition: 0.3s; }
+        .btn-t1 { border-right: 4px solid var(--team1); }
+        .btn-t2 { border-left: 4px solid var(--team2); }
+        .q-btn.answered { opacity: 0 !important; pointer-events: none; transform: scale(0.5); }
+
+        .modal-content {
+            background: var(--panel); padding: 30px; border-radius: 30px; border: 1px solid var(--accent);
+            width: 90%; max-width: 450px; text-align: center;
+        }
+
+        #categories-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; 
+            margin-bottom: 15px; overflow-y: auto; max-height: 280px; width:100%; padding: 10px;
+        }
+
+        @media (min-width: 768px) { #questions-grid { grid-template-columns: repeat(4, 1fr); } }
+    </style>
+</head>
+<body>
+
+    <div id="splash-screen" class="screen"><h1 style="font-size: 4rem; color: var(--accent); font-weight: 900;">العبها</h1></div>
+
+    <div id="setup-screen" class="screen hidden">
+        <h2 style="color: var(--accent); margin-bottom: 10px;">إعداد المواجهة</h2>
+        <div id="categories-grid"></div>
+        <div style="width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px;">
+            <input type="text" id="t1" placeholder="اسم الفريق الأول" style="width: 80%; padding: 12px; border-radius: 10px; border: 1px solid var(--team1); background: var(--panel); color: white; text-align: center;">
+            <input type="text" id="t2" placeholder="اسم الفريق الثاني" style="width: 80%; padding: 12px; border-radius: 10px; border: 1px solid var(--team2); background: var(--panel); color: white; text-align: center;">
+            <button id="start-btn" onclick="startGame()" disabled style="background: var(--accent); color: var(--bg); width: 250px; font-weight: 900; margin-top: 10px;">ابدأ الآن</button>
+        </div>
+    </div>
+
+    <div id="game-board" class="screen hidden">
+        <div class="scoreboard">
+            <div class="score-box">
+                <span id="name1" style="color:var(--team1); font-weight:bold;"></span>
+                <div class="score-val" id="score1">0</div>
+                <div class="helpers"><button class="helper-btn" onclick="useHelper(1, 'double', this)">إجابتين</button><button class="helper-btn" onclick="useHelper(1, 'pit', this)">الحفرة</button></div>
+            </div>
+            <div class="score-box">
+                <span id="name2" style="color:var(--team2); font-weight:bold;"></span>
+                <div class="score-val" id="score2">0</div>
+                <div class="helpers"><button class="helper-btn" onclick="useHelper(2, 'double', this)">إجابتين</button><button class="helper-btn" onclick="useHelper(2, 'pit', this)">الحفرة</button></div>
+            </div>
+        </div>
+        <div id="turn-display" class="turn-indicator"></div>
+        <div id="questions-grid"></div>
+    </div>
+
+    <div id="modal" class="modal hidden" style="position:fixed; inset:0; background:rgba(15,23,42,0.98); display:flex; justify-content:center; align-items:center; z-index:200;">
+        <div class="modal-content" id="modal-frame">
+            <div id="timer" class="timer-box">00:00</div>
+            <div id="pit-status" class="hidden" style="color:var(--danger); font-weight:900; margin-bottom:10px;">⚠️ الحفرة نشطة! سيتم الخصم من الخصم ⚠️</div>
+            <div id="q-content" style="font-size: 1.5rem; font-weight: 800; margin-bottom: 20px;"></div>
+            <button id="show-ans" onclick="revealAnswer()" style="width: 100%; background: var(--accent); color: var(--bg); font-weight: 900;">كشف الإجابة</button>
+            <div id="answer-section" class="hidden">
+                <div id="answer-text" style="font-size: 1.8rem; color: var(--accent); font-weight: 900; margin: 20px 0;"></div>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <button id="btn-win1" onclick="award(1)"></button>
+                    <button id="btn-win2" onclick="award(2)"></button>
+                    <button onclick="closeModal()" style="opacity:0.5; color:white; border:none; margin-top:5px;">تخطي السؤال</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const db = {
+        "أعلام الدول": {"200":[{q:"ما لون النجمة في علم المغرب؟", a:"خضراء"}], "400":[{q:"دولة علمها ليس مستطيلاً؟", a:"نيبال"}], "600":[{q:"دولة علمها يحوي صورة كلاشنكوف؟", a:"موزمبيق"}]},
+        "العراق": {"200":[{q:"ما هو لقب البصرة؟", a:"الفيحاء / ثغر العراق"}], "400":[{q:"نهر يلتقي بدجلة في القرنة؟", a:"الفرات"}], "600":[{q:"من صمم نصب الحرية؟", a:"جواد سليم"}]},
+        "الغاز": {"200":[{q:"شيء يكسو الناس وهو عارٍ؟", a:"الإبرة"}], "400":[{q:"له أسنان ولا يعض؟", a:"المشط"}], "600":[{q:"يسير بلا رجلين ولا يدخل إلا بالأذنين؟", a:"الصوت"}]},
+        "سيرة نبوية": {"200":[{q:"مرضعة النبي ﷺ؟", a:"حليمة السعدية"}], "400":[{q:"أول زوجات النبي؟", a:"خديجة بنت خويلد"}], "600":[{q:"من أشار بحفر الخندق؟", a:"سلمان الفارسي"}]},
+        "كرة القدم": {"200":[{q:"نادي يلقب بالملكي؟", a:"ريال مدريد"}], "400":[{q:"أكثر منتخب فاز بكأس العالم؟", a:"البرازيل"}], "600":[{q:"أول لاعب فاز بالكرة الذهبية؟", a:"ستانلي ماثيوز"}]},
+        "أمثال شعبية": {"200":[{q:"الجار قبل...؟", a:"الدار"}], "400":[{q:"من حفر حفرة لأخيه...؟", a:"وقع فيها"}], "600":[{q:"وافق شنّ...؟", a:"طبقة"}]},
+        "باب الحارة": {"200":[{q:"من هو جاسوس الحارة؟", a:"صطيف"}], "400":[{q:"من هو حكيم الحارة؟", a:"أبو عصام"}], "600":[{q:"ما هي مهنة أبو حاتم؟", a:"صاحب قهوة"}]},
+        "تاريخ": {"200":[{q:"من بنى مدينة بغداد؟", a:"أبو جعفر المنصور"}], "400":[{q:"فاتح الأندلس؟", a:"طارق بن زياد"}], "600":[{q:"سنة سقوط الأندلس؟", a:"1492 م"}]},
+        "حروف": {"200":[{q:"حيوان بحرف الضاد؟", a:"ضبع / ضفدع"}], "400":[{q:"جماد بحرف القاف؟", a:"قلم"}], "600":[{q:"بلد بحرف الياء؟", a:"اليمن"}]},
+        "دول": {"200":[{q:"دولة شكلها كالحذاء؟", a:"إيطاليا"}], "400":[{q:"عاصمة كندا؟", a:"أوتاوا"}], "600":[{q:"عاصمة الإعلام العربي 2024؟", a:"المنامة"}]},
+        "معلومات عامة": {"200":[{q:"أكبر محيط بالعالم؟", a:"الهادئ"}], "400":[{q:"معدن سائل؟", a:"الزئبق"}], "600":[{q:"كم عدد قلوب الأخطبوط؟", a:"3"}]},
+        "قصص الأنبياء": {"200":[{q:"نبي ابتلعه الحوت؟", a:"يونس"}], "400":[{q:"كليم الله؟", a:"موسى"}], "600":[{q:"من ألان الله له الحديد؟", a:"داوود"}]},
+        "كأس العالم": {"200":[{q:"بطل 2022؟", a:"الأرجنتين"}], "400":[{q:"هداف المونديال التاريخي؟", a:"كلوزه"}], "600":[{q:"أول بلد استضاف كأس العالم؟", a:"الأوروغواي"}]},
+        "مسلسلات سورية": {"200":[{q:"بطل ضيعة ضايعة؟", a:"أسعد وجودة"}], "400":[{q:"بسام كوسا في ليالي الصالحية؟", a:"المخرز"}], "600":[{q:"ضيعة مسلسل الخربة؟", a:"الخربة"}]},
+        "مطربين عرب": {"200":[{q:"كوكب الشرق؟", a:"أم كلثوم"}], "400":[{q:"الهضبة؟", a:"عمرو دياب"}], "600":[{q:"قيصر الأغنية العربية؟", a:"كاظم الساهر"}]},
+        "من القائل": {"200":[{q:"الخيل والليل والبيداء تعرفني؟", a:"المتنبي"}], "400":[{q:"الأم مدرسة إذا أعددتها؟", a:"حافظ إبراهيم"}], "600":[{q:"أنا الذي نظر الأعمى إلى أدبي؟", a:"المتنبي"}]}
+    };
+
+    let selectedCats = [], score1 = 0, score2 = 0, currentPts = 0, n1 = "", n2 = "";
+    let turn = 1, helperState = { active: false, type: '', team: 0 }, currentBtn = null;
+    let timerInterval, seconds = 0;
+
+    setTimeout(() => {
+        document.getElementById('splash-screen').classList.add('hidden');
+        document.getElementById('setup-screen').classList.remove('hidden');
+        renderCategories();
+    }, 1500);
+
+    function renderCategories() {
+        const grid = document.getElementById('categories-grid');
+        Object.keys(db).forEach(cat => {
+            const btn = document.createElement('button');
+            btn.innerText = cat;
+            btn.onclick = () => {
+                if(selectedCats.includes(cat)) {
+                    selectedCats = selectedCats.filter(c => c !== cat);
+                    btn.style.background = "var(--panel)"; btn.style.color = "white";
+                } else {
+                    selectedCats.push(cat);
+                    btn.style.background = "var(--accent)"; btn.style.color = "var(--bg)";
+                }
+                document.getElementById('start-btn').disabled = selectedCats.length === 0;
+            };
+            grid.appendChild(btn);
+        });
+    }
+
+    function startGame() {
+        n1 = document.getElementById('t1').value || "الفريق الأول";
+        n2 = document.getElementById('t2').value || "الفريق الثاني";
+        document.getElementById('setup-screen').classList.add('hidden');
+        document.getElementById('game-board').classList.remove('hidden');
+        document.getElementById('name1').innerText = n1; document.getElementById('name2').innerText = n2;
+        updateTurnDisplay();
+        
+        const grid = document.getElementById('questions-grid');
+        selectedCats.forEach(cat => {
+            const col = document.createElement('div');
+            col.className = 'column'; col.innerHTML = `<h3>${cat}</h3>`;
+            [200, 400, 600].forEach(pts => {
+                const row = document.createElement('div');
+                row.className = 'q-row';
+                for(let i=0; i<2; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = `q-btn ${i===0?'btn-t1':'btn-t2'}`;
+                    btn.innerText = pts;
+                    btn.onclick = () => {
+                        if((i+1) !== turn) { alert(`دور ${turn===1?n1:n2}`); return; }
+                        currentBtn = btn; showQuestion(cat, pts, i);
+                    };
+                    row.appendChild(btn);
+                }
+                col.appendChild(row);
+            });
+            grid.appendChild(col);
+        });
+    }
+
+    function showQuestion(cat, pts, idx) {
+        currentPts = pts;
+        const qData = db[cat][pts][idx] || db[cat][pts][0];
+        document.getElementById('q-content').innerText = qData.q;
+        document.getElementById('answer-text').innerText = qData.a;
+        document.getElementById('btn-win1').innerText = n1;
+        document.getElementById('btn-win2').innerText = n2;
+        if(helperState.active && helperState.type === 'pit') document.getElementById('pit-status').classList.remove('hidden');
+        document.getElementById('modal').classList.remove('hidden');
+        startTimer();
+    }
+
+    function startTimer() {
+        seconds = 0;
+        const timerEl = document.getElementById('timer');
+        timerEl.innerText = "00:00";
+        timerInterval = setInterval(() => {
+            seconds++;
+            let m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            let s = (seconds % 60).toString().padStart(2, '0');
+            timerEl.innerText = `${m}:${s}`;
+        }, 1000);
+    }
+
+    function revealAnswer() {
+        clearInterval(timerInterval);
+        document.getElementById('answer-section').classList.remove('hidden');
+        document.getElementById('show-ans').classList.add('hidden');
+    }
+
+    function award(winner) {
+        if(winner === 1) {
+            score1 += currentPts;
+            if(helperState.active && helperState.type === 'pit' && helperState.team === 1) score2 -= currentPts;
+        } else {
+            score2 += currentPts;
+            if(helperState.active && helperState.type === 'pit' && helperState.team === 2) score1 -= currentPts;
+        }
+        document.getElementById('score1').innerText = score1;
+        document.getElementById('score2').innerText = score2;
+        finalize();
+    }
+
+    function finalize() {
+        if(currentBtn) currentBtn.classList.add('answered');
+        turn = turn === 1 ? 2 : 1;
+        updateTurnDisplay();
+        closeModal();
+    }
+
+    function updateTurnDisplay() {
+        const d = document.getElementById('turn-display');
+        d.innerText = `الدور على: ${turn === 1 ? n1 : n2}`;
+        d.style.background = turn === 1 ? "var(--team1)" : "var(--team2)";
+        d.style.color = "white";
+    }
+
+    function useHelper(team, type, btn) {
+        helperState = { active: true, type: type, team: team };
+        btn.classList.add('used');
+    }
+
+    function closeModal() {
+        clearInterval(timerInterval);
+        if(currentBtn && !document.getElementById('answer-section').classList.contains('hidden')) {
+            currentBtn.classList.add('answered');
+        }
+        document.getElementById('modal').classList.add('hidden');
+        document.getElementById('answer-section').classList.add('hidden');
+        document.getElementById('show-ans').classList.remove('hidden');
+        document.getElementById('pit-status').classList.add('hidden');
+        helperState = { active: false, type: '', team: 0 };
+    }
+</script>
+</body>
+</html>
